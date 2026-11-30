@@ -50,6 +50,22 @@ public class EntryService {
         return toMyResponse(findMyActive(jwt, eventId));
     }
 
+    /** 내가 응모한 공연 목록 (마이페이지용, 최근 응모 순). 취소한 응모는 빼고 준다 */
+    @Transactional(readOnly = true)
+    public List<MyEntryRow> listMine(Jwt jwt) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+        return entryRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId, EntryStatus.ACTIVE).stream()
+                .map(e -> {
+                    Event event = eventService.find(e.getEventId());
+                    List<Ballot> bs = ballotRepository.findByEntryId(e.getId());
+                    return new MyEntryRow(e.getId(), event.getId(), event.getTitle(), event.getStatus(),
+                            event.getStartsAt(), event.getEntryClosesAt(),
+                            summarize(bs, sectionNames(event.getId())), bs.size(),
+                            e.getTeamId(), e.getCreatedAt());
+                })
+                .toList();
+    }
+
     @Transactional
     public void cancelMine(Jwt jwt, UUID eventId) {
         Entry entry = findMyActive(jwt, eventId);

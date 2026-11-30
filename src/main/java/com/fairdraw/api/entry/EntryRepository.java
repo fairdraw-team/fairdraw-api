@@ -14,4 +14,7 @@ public interface EntryRepository extends JpaRepository<Entry, UUID> {
     long countByEventIdAndStatus(UUID eventId, String status);
     Page<Entry> findByEventIdOrderByCreatedAtAsc(UUID eventId, Pageable pageable);
     List<Entry> findByEventIdAndStatus(UUID eventId, String status);
+
+    /** 내가 응모한 것 전부 (최근 응모 순) */
+    List<Entry> findByUserIdAndStatusOrderByCreatedAtDesc(UUID userId, String status);
 }
