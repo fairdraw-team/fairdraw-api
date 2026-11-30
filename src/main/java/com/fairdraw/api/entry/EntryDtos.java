@@ -29,4 +29,10 @@ public class EntryDtos {
 
     public record EntryPage(List<EntryRow> content, int page, int size,
                             long totalElements, int totalPages) {}
+
+    /** 마이페이지 "내 응모" 목록의 한 줄. allocations는 "A 2, B 1" 같은 글자 */
+    public record MyEntryRow(UUID entryId, UUID eventId, String eventTitle, String eventStatus,
+                             OffsetDateTime startsAt, OffsetDateTime entryClosesAt,
+                             String allocations, int totalBallots, UUID teamId,
+                             OffsetDateTime createdAt) {}
 }
