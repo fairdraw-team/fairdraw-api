@@ -27,7 +27,7 @@ public class EventService {
 
     @Transactional
     public EventResponse create(Jwt jwt, CreateEventRequest req) {
-        Profile me = profileService.syncFromToken(jwt); // 프로필이 있어야 organizer_id 연결 가능
+        Profile me = profileService.requireOrganizer(jwt); // 주최자로 등록된 계정만 공연을 만들 수 있음
         checkDateOrder(req.entryOpensAt(), req.entryClosesAt(), req.paymentDueAt(), req.startsAt());
 
         Event e = new Event();

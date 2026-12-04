@@ -28,6 +28,7 @@ app:
     store-id: ${PORTONE_STORE_ID:}
     channel-key: ${PORTONE_CHANNEL_KEY:}
   cron-secret: ${CRON_SECRET:}
+  organizer-key: ${ORGANIZER_KEY:}
   succession-pay-minutes: ${SUCCESSION_PAY_MINUTES:1440}
 
 server:
