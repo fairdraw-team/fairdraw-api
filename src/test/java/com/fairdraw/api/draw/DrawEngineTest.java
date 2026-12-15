@@ -125,4 +125,19 @@ class DrawEngineTest {
         assertEquals(first, again);
         assertEquals(new HashSet<>(ids), new HashSet<>(first));                    // 빠지거나 겹치지 않음
     }
+
+    @Test
+    void 묶음_없이_돌리면_같은_팀이어도_각자_추첨된다() {
+        // DrawService는 묶음을 넘기지 않는다: 팀원 한 명만 당첨될 수 있고, 떨어진 팀원은 그대로 떨어진다
+        UUID mate1 = id(51), mate2 = id(52), solo = id(53);
+        List<DrawBallot> ordered = List.of(
+                new DrawBallot(id(7001), mate1, A),
+                new DrawBallot(id(7002), solo, A),
+                new DrawBallot(id(7003), mate2, A));
+        Map<UUID, Outcome> r = byEntry(DrawEngine.run(ordered, Map.of(A, 1), Map.of()));
+
+        assertEquals(DrawResultType.WON, r.get(mate1).result());          // 팀원 1만 당첨
+        assertEquals(DrawResultType.WAITLISTED, r.get(solo).result());    // 정원 1 → 대기 1명
+        assertEquals(DrawResultType.LOST, r.get(mate2).result());         // 팀원 2는 낙첨
+    }
 }
