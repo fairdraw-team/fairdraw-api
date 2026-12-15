@@ -53,7 +53,32 @@ public class DrawService {
     /** 마감 + 명단 봉인 (전부 한 트랜잭션) */
     @Transactional
     public SealResponse seal(Jwt jwt, UUID eventId) {
+        return sealOwned(eventService.findOwned(jwt, eventId));
+    }
+
+    /**
+     * 주최자 버튼: 응모 지금 마감. 예정된 마감 시각 전이면 마감 시각을 지금으로 당긴 뒤 봉인한다.
+     * 당긴 시각은 응모 시작 < 응모 마감 < 결제 마감 순서를 깨지 않는다 (지금 < 원래 마감 < 결제 마감)
+     */
+    @Transactional
+    public SealResponse sealNow(Jwt jwt, UUID eventId) {
         Event event = eventService.findOwned(jwt, eventId);
+        if (!"open".equals(event.getStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "EVENT_NOT_OPEN", "응모 중인 공연만 마감할 수 있습니다");
+        }
+        OffsetDateTime now = OffsetDateTime.now();
+        if (now.isBefore(event.getEntryClosesAt())) {
+            if (!now.isAfter(event.getEntryOpensAt())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "ENTRY_NOT_STARTED", "응모 시작 전에는 마감할 수 없습니다");
+            }
+            event.setEntryClosesAt(now);
+        }
+        return sealOwned(event);
+    }
+
+    /** 마감·봉인 본체. 주최자 확인을 마친 공연을 받는다 */
+    private SealResponse sealOwned(Event event) {
+        UUID eventId = event.getId();
         if (!"open".equals(event.getStatus())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "EVENT_NOT_OPEN", "응모 중인 공연만 마감할 수 있습니다");
         }
