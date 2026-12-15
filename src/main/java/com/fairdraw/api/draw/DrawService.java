@@ -15,6 +15,8 @@ import com.fairdraw.api.event.Event;
 import com.fairdraw.api.event.EventService;
 import com.fairdraw.api.event.Section;
 import com.fairdraw.api.event.SectionRepository;
+import com.fairdraw.api.profile.Profile;
+import com.fairdraw.api.profile.ProfileRepository;
 import com.fairdraw.api.team.TeamRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -40,6 +42,7 @@ public class DrawService {
     private final EntryRepository entryRepository;
     private final SectionRepository sectionRepository;
     private final TeamRepository teamRepository;
+    private final ProfileRepository profileRepository;
     private final EventService eventService;
 
     @PersistenceContext
@@ -164,17 +167,9 @@ public class DrawService {
         Map<UUID, Integer> capacity = sectionRepository.findByEventIdOrderByNameAsc(eventId).stream()
                 .collect(Collectors.toMap(Section::getId, Section::getCapacity));
 
-        // 묶음: 같은 team_id인 응모끼리 (팀이 아니면 자기 하나라 넣지 않음)
-        Map<UUID, List<UUID>> byTeam = entries.stream()
-                .filter(e -> e.getTeamId() != null)
-                .collect(Collectors.groupingBy(Entry::getTeamId,
-                        Collectors.mapping(Entry::getId, Collectors.toList())));
-        Map<UUID, List<UUID>> groups = new HashMap<>();
-        for (Entry e : entries) {
-            if (e.getTeamId() != null) groups.put(e.getId(), byTeam.get(e.getTeamId()));
-        }
-
-        List<Outcome> outcomes = DrawEngine.run(ordered, capacity, groups);
+        // 팀원도 각자 자기 제비로 추첨한다 (묶음 없음). 팀은 당첨된 팀원끼리 연석으로 앉히는 데만 쓴다.
+        // 팀을 한 묶음으로 뽑으면 팀이 개인보다 제비가 많아져 당첨 확률이 높아지기 때문
+        List<Outcome> outcomes = DrawEngine.run(ordered, capacity, Map.of());
 
         // ⑦ 결과 저장
         List<DrawResult> rows = outcomes.stream().map(o -> {
@@ -224,7 +219,25 @@ public class DrawService {
         List<UUID> myBallotIds = ballotRepository.findByEntryId(entry.getId()).stream()
                 .map(Ballot::getId).toList();
         return new MyDrawResult(eventId, r.getResult(), r.getSectionId(), sectionName,
-                r.getWaitlistRank(), entry.getTeamId(), myBallotIds);
+                r.getWaitlistRank(), entry.getTeamId(), myBallotIds, seatmatesOf(draw, entry, r));
+    }
+
+    /**
+     * 연석 대상: 같은 팀에서 나와 같은 구역에 함께 당첨된 다른 팀원의 이름.
+     * 내가 당첨이 아니거나 팀 응모가 아니면 빈 목록. 떨어진 팀원은 들어가지 않는다
+     */
+    private List<String> seatmatesOf(Draw draw, Entry entry, DrawResult mine) {
+        if (entry.getTeamId() == null || !DrawResultType.WON.equals(mine.getResult())) return List.of();
+        List<String> names = new ArrayList<>();
+        for (Entry member : entryRepository.findByTeamId(entry.getTeamId())) {
+            if (member.getId().equals(entry.getId()) || !EntryStatus.ACTIVE.equals(member.getStatus())) continue;
+            DrawResult theirs = drawResultRepository.findByDrawIdAndEntryId(draw.getId(), member.getId()).orElse(null);
+            if (theirs == null || !DrawResultType.WON.equals(theirs.getResult())) continue;
+            if (!Objects.equals(theirs.getSectionId(), mine.getSectionId())) continue;
+            Profile profile = profileRepository.findById(member.getUserId()).orElse(null);
+            names.add(profile != null && profile.getRealName() != null ? profile.getRealName() : "팀원");
+        }
+        return names;
     }
 
     /** 주최자: 결과 명단 (result를 빼면 전부) */

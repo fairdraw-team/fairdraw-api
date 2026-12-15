@@ -32,9 +32,10 @@ public class DrawDtos {
                                    int ballotCount, String seed, OffsetDateTime drawnAt,
                                    Long drawnAtMillis, List<SectionDrawStat> sections) {}
 
-    /** 내 결과: result는 won / waitlisted / lost */
+    /** 내 결과: result는 won / waitlisted / lost. seatmates = 함께 당첨되어 연석으로 앉는 같은 팀원 이름 */
     public record MyDrawResult(UUID eventId, String result, UUID sectionId, String sectionName,
-                               Integer waitlistRank, UUID teamId, List<UUID> ballotIds) {}
+                               Integer waitlistRank, UUID teamId, List<UUID> ballotIds,
+                               List<String> seatmates) {}
 
     /** 공개 제비 한 장 (이름·번호·응모 id 없음) */
     public record PublicBallot(int order, UUID ballotId, String sectionName, String result) {}
