@@ -46,6 +46,13 @@ public class BookingController {
         return bookingListService.list(jwt, eventId, status, page, size);
     }
 
+    /** 주최자: 결제 지금 마감 (결제 마감을 지금으로 당기고 미결제를 바로 만료·승계) */
+    @PostMapping("/payment/close")
+    public PaymentStatsResponse closePaymentNow(@AuthenticationPrincipal Jwt jwt,
+                                                @PathVariable UUID eventId) {
+        return paymentService.closeNow(jwt, eventId);
+    }
+
     /** 주최자: 미결제 지금 처리 (만료·승계) */
     @PostMapping("/payment/process")
     public PaymentStatsResponse process(@AuthenticationPrincipal Jwt jwt,

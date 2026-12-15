@@ -203,6 +203,44 @@ public class PaymentService {
         return toStats(eventService.find(eventId));
     }
 
+    /**
+     * 주최자 버튼: 결제 지금 마감. 결제 마감 시각을 지금으로 당기고, 아직 결제하지 않은 예매를 바로 만료·승계 처리한다.
+     * 응모가 마감되지 않은 공연에서는 동작하지 않는다
+     */
+    @Transactional
+    public PaymentStatsResponse closeNow(Jwt jwt, UUID eventId) {
+        eventService.findOwned(jwt, eventId);                          // 주최자가 아니면 403
+        Event event = eventRepository.findByIdForUpdate(eventId)       // 공연 행 잠금
+                .orElseThrow(() -> ApiException.notFound("공연"));
+        entityManager.refresh(event);
+
+        String status = event.getStatus();
+        if ("draft".equals(status) || "open".equals(status)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ENTRY_NOT_CLOSED",
+                    "응모가 마감되지 않은 공연은 결제를 마감할 수 없습니다");
+        }
+        if (!"paying".equals(status)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "EVENT_NOT_PAYING", "결제 중인 공연이 아닙니다");
+        }
+
+        // 처리 시각보다 확실히 앞서도록 1초 전으로 당김
+        OffsetDateTime cutoff = OffsetDateTime.now().minusSeconds(1);
+        if (event.getPaymentDueAt() != null && cutoff.isBefore(event.getPaymentDueAt())
+                && cutoff.isAfter(event.getEntryClosesAt())) {
+            event.setPaymentDueAt(cutoff);
+        }
+        for (Booking b : bookingRepository.findByEventId(eventId)) {
+            if (BookingStatus.PENDING.equals(b.getStatus())
+                    && b.getPayDueAt() != null && cutoff.isBefore(b.getPayDueAt())) {
+                b.setPayDueAt(cutoff);
+            }
+        }
+        entityManager.flush();                                         // 아래 처리가 당긴 기한을 읽도록 먼저 저장
+
+        process(eventId, OffsetDateTime.now());
+        return toStats(eventService.find(eventId));
+    }
+
     /** 공연 하나 처리. 주최자 버튼과 tick이 같이 씀. 두 번 불러도 결과가 같음 */
     @Transactional
     public ProcessResult process(UUID eventId, OffsetDateTime now) {

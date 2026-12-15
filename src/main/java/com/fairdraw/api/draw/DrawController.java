@@ -20,6 +20,12 @@ public class DrawController {
         return drawService.seal(jwt, eventId);
     }
 
+    /** 주최자: 응모 지금 마감 (예정된 마감 시각을 기다리지 않고 마감·봉인) */
+    @PostMapping("/api/events/{eventId}/close/now")
+    public SealResponse closeNow(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID eventId) {
+        return drawService.sealNow(jwt, eventId);
+    }
+
     @GetMapping("/api/events/{eventId}/stats")
     public StatsResponse stats(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID eventId) {
         return drawService.stats(jwt, eventId);
